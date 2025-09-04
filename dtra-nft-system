@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract DTRANFTFactory {
+    address public owner;
+
+    struct NFTMeta {
+        string edition;
+        string imageURI;
+        string tier;
+        string stair;
+        string aiVerified;
+        string rarity;
+    }
+
+    mapping(uint256 => NFTMeta) public tokenMeta;
+    mapping(address => uint256[]) public userTokens;
+    uint256 public tokenCounter;
+
+    event Minted(address indexed user, uint256 tokenId);
+    event MetadataUpdated(uint256 tokenId, string key, string value);
+
+    modifier onlyOwner() {
+        require(msg.sender == owner, "Not owner");
+        _;
+    }
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    function mintNFT(string calldata edition, string calldata imageURI) external {
+        uint256 tokenId = ++tokenCounter;
+
+        tokenMeta[tokenId] = NFTMeta({
+            edition: edition,
+            imageURI: imageURI,
+            tier: "Platinum",
+            stair: "Yes",
+            aiVerified: "Yes",
+            rarity: _generateRarity()
+        });
+
+        userTokens[msg.sender].push(tokenId);
+        emit Minted(msg.sender, tokenId);
+    }
+
+    function _generateRarity() internal view returns (string memory) {
+        // Lotto-style randomness
+        uint256 seed = uint256(keccak256(abi.encodePacked(block.timestamp, msg.sender, tokenCounter))) % 100;
+        if (seed < 5) return "Legendary";
+        if (seed < 20) return "Epic";
+        if (seed < 50) return "Rare";
+        return "Common";
+    }
+
+    function updateMetadata(uint256 tokenId, string calldata key, string calldata value) external onlyOwner {
+        NFTMeta storage meta = tokenMeta[tokenId];
+
+        if (keccak256(bytes(key)) == keccak256("edition")) meta.edition = value;
+        if (keccak256(bytes(key)) == keccak256("imageURI")) meta.imageURI = value;
+        if (keccak256(bytes(key)) == keccak256("tier")) meta.tier = value;
+        if (keccak256(bytes(key)) == keccak256("stair")) meta.stair = value;
+        if (keccak256(bytes(key)) == keccak256("aiVerified")) meta.aiVerified = value;
+        if (keccak256(bytes(key)) == keccak256("rarity")) meta.rarity = value;
+
+        emit MetadataUpdated(tokenId, key, value);
+    }
+
+    function getUserTokens(address user) external view returns (uint256[] memory) {
+        return userTokens[user];
+    }
+
+    function getMetadata(uint256 tokenId) external view returns (NFTMeta memory) {
+        return tokenMeta[tokenId];
+    }
+}
